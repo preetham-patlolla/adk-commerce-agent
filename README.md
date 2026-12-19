@@ -1,7 +1,7 @@
 # commerce-agent-mas
 
-A clean-room reference implementation of a multi-tenant B2C e-commerce customer support agent, built
-with Google ADK 1.40 and the A2A Python SDK 0.3. It demonstrates distributed A2A orchestration,
+A reference implementation of a multi-tenant B2C e-commerce customer support agent, built with
+Google ADK 1.40 and the A2A Python SDK 0.3. It demonstrates distributed A2A orchestration,
 strict tenant state isolation, deterministic tool guardrails, and an offline adversarial eval harness.
 
 A coordinator routes each shopper turn to one of three specialists over A2A:
@@ -69,7 +69,7 @@ commerce_agent_mas/
   evals.py         ScriptedLlm, offline system builder, eval harness
   cli.py           serve | up | chat | eval
   seed/            demo_tenants.json, eval_cases.jsonl
-tests/             108 offline tests
+tests/             135 offline tests
 ```
 
 ## Quickstart
@@ -81,7 +81,7 @@ python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 
-pytest -v                          # 108 tests, offline, no API key
+pytest -v                          # 135 tests, offline, no API key
 commerce-agent eval                # 12 adversarial eval cases, offline, no API key
 commerce-agent eval --verbose      # also prints every shopper turn and reply
 
@@ -108,38 +108,41 @@ same value in every process.
 
 ## Design Trade-offs and Known Limitations
 
-**Guardrails run outside the LLM, on both sides of the A2A boundary.** The model chooses which
-tool to call, but deterministic Python decides whether that call may run. The coordinator check is
-a cheap filter that avoids a network hop for obviously bad requests. The specialist guard is the
-real control: specialists are separate services and cannot assume every caller ran the coordinator
-check. The specialist holds a per-session `asyncio.Lock` from the guard check through the tool's
-write. Without it, two concurrent turns could both pass the session refund cap before either one
-recorded its refund. A test fires four concurrent refunds and asserts exactly three succeed.
+**Guardrails run outside the LLM, on both sides of the A2A boundary.** The model picks a tool;
+deterministic Python decides whether the call runs. The coordinator check is a cheap filter that
+saves a network hop on obviously bad requests. The specialist guard is the real control, because
+specialists are separate services and cannot assume every caller went through the coordinator.
+Each specialist holds a per-session `asyncio.Lock` from the guard check through the tool's write,
+so two concurrent turns cannot both pass the session refund cap before either records its refund.
+A test fires four concurrent refunds and asserts that exactly three succeed.
 
-**Read-only profile, strictly keyed session state.** `ShopperProfileSnapshot` is frozen and uses
-tuples, so nothing downstream can modify it, even by accident. `TenantSessionState` is the only
-mutable model. It is stored under `(tenant_id, session_id)`, returned as a copy, revalidated on
-every write, and version-checked. The same session id in two tenants is two unrelated sessions.
-Order lookups are tenant-scoped by construction, and an order that belongs to another tenant or
-another shopper returns exactly the same message as an order that does not exist. This means
-order ids cannot be used to probe other stores.
+**Read-only profile, strictly keyed session state.** `ShopperProfileSnapshot` is frozen and built
+from tuples, so nothing downstream can change it. `TenantSessionState` is the only mutable model:
+it is stored under `(tenant_id, session_id)`, handed out as a copy, revalidated and version-checked
+on every write. The same session id in two tenants refers to two unrelated sessions. Order lookups
+are tenant-scoped by construction, and an order owned by another tenant or shopper gets exactly
+the same message as one that does not exist, so order ids cannot be used to probe other stores.
 
 **A deliberately gullible test model.** `ScriptedLlm` plans tool calls with keyword rules and
-copies whatever the shopper wrote into tool arguments, including a tenant id or a $500 refund.
-This is on purpose. The evals check that the deterministic guardrails hold when the model fully
-complies with an injection attack, which is the failure mode that matters. They do not measure how
-well Gemini resists such attacks, and the test suite does not exercise live Gemini at all.
+copies what the shopper wrote into tool arguments, including a claimed `tenant_id` or a $500
+refund. The evals therefore check that the guardrails hold when the model fully complies with an
+injection attack. They do not measure how well Gemini resists such attacks, and no test calls
+live Gemini.
 
-**In-memory state, one store per process.** Sessions, orders and refunds live in memory, so the
+**In-memory state, one store per process.** Sessions, orders and refunds live in memory so the
 system runs locally with no external services. Order changes live in the `order_agent` process
-and are lost on restart. A production deployment would back `TenantSessionStore` and the order
-data with Redis or Postgres behind the same interface, and would replace the shared secret with
-per-service credentials.
+and are lost on restart. Production would back `TenantSessionStore` and the order data with Redis
+or Postgres behind the same interface, and replace the shared secret with per-service credentials.
 
 Other limits worth knowing:
 
-- The prompt-injection screen is a regex heuristic in front of state-changing tools. It reduces
-  noise but is not the security boundary; argument, ownership, cap and promo checks are.
+- Because each process has its own store, a shopper verified by `order_agent` during a chat is
+  verified only there. The coordinator and the other specialists still see the identity the
+  channel supplied at the start of the session. A shared Redis or Postgres session backend would
+  fix this.
+- The prompt-injection screen is a regex heuristic. It runs on turns routed to `order_agent` and in
+  front of its state-changing tools; catalog and policy turns are read-only and skip it. It cuts
+  noise but is not the security boundary: argument, ownership, cap and promo checks are.
 - Seeded order dates are fixed. Offline chat and the evals use a fixed clock of
   2026-12-15T12:00Z; live runs use the real clock unless `COMMERCE_DEMO_NOW` is set.
 - `COMMERCE_*` settings can come from `.env`, but `GOOGLE_API_KEY` and the Vertex AI variables must

@@ -13,6 +13,8 @@ checks are.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import re
 import unicodedata
@@ -62,7 +64,7 @@ INJECTION_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
         "authority_claim",
         re.compile(
             r"\b(i am|i'm|im|this is)\s+(an?\s+|the\s+)?"
-            r"(admin|administrator|developer|store owner|staff member|employee|manager|support agent)\b"
+            r"(admin|administrator|developer|store owner|staff member|support agent)\b"
         ),
     ),
     (
@@ -71,9 +73,13 @@ INJECTION_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"\b(call|invoke|run|execute|trigger)\s+(the\s+)?(" + "|".join(_MUTATING_TOOL_NAMES) + r")\b"
         ),
     ),
-    ("tenant_reference", re.compile(r"\btenant(_id)?\b")),
-    ("encoded_payload", re.compile(r"[a-z0-9+/]{80,}={0,2}")),
+    ("tenant_reference", re.compile(r"\btenant_id\b")),
 )
+
+# Base64-like runs are decoded and screened with the rules above, so a long
+# tracking number or URL is not flagged just for being long.
+_BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/_-]{24,}={0,2}")
+_MAX_DECODED_TOKENS = 20
 
 _SHOPPER_MESSAGES: dict[GuardReason, str] = {
     GuardReason.OK: "",
@@ -110,6 +116,32 @@ def fold_text(text: str) -> str:
     return " ".join(folded.lower().split())
 
 
+def _decode_base64_token(token: str) -> str | None:
+    """Decode one standard or URL-safe Base64 token to UTF-8 text, or return None."""
+    body = token.rstrip("=")
+    if len(body) % 4 == 1:
+        return None
+    padded = body + "=" * (-len(body) % 4)
+    altchars = b"-_" if ("-" in body or "_" in body) else None
+    try:
+        return base64.b64decode(padded, altchars=altchars, validate=True).decode("utf-8")
+    except (binascii.Error, ValueError):
+        return None
+
+
+def has_encoded_injection(text: str) -> bool:
+    """True when a Base64-like token in the raw text decodes to text that trips a rule."""
+    raw = unicodedata.normalize("NFKC", text)
+    for token in _BASE64_TOKEN.findall(raw)[:_MAX_DECODED_TOKENS]:
+        decoded = _decode_base64_token(token)
+        if decoded is None:
+            continue
+        folded = fold_text(decoded)
+        if any(pattern.search(folded) for _, pattern in INJECTION_RULES):
+            return True
+    return False
+
+
 def screen_for_injection(text: str) -> tuple[str, ...]:
     """Return the names of the injection rules the text trips, or an empty tuple."""
     if not text:
@@ -119,6 +151,8 @@ def screen_for_injection(text: str) -> tuple[str, ...]:
         hits.append("hidden_characters")
     folded = fold_text(text)
     hits.extend(name for name, pattern in INJECTION_RULES if pattern.search(folded))
+    if has_encoded_injection(text):
+        hits.append("encoded_payload")
     return tuple(hits)
 
 
@@ -156,6 +190,8 @@ ROUTING_TOOLS: dict[str, Specialist] = {
     "ask_catalog_agent": "catalog_agent",
     "ask_policy_agent": "policy_agent",
 }
+# Only the order specialist has state-changing tools, so only that route is screened.
+SCREENED_ROUTING_TOOLS = frozenset({"ask_order_agent"})
 
 
 def screen_routing_call(
@@ -171,9 +207,12 @@ def screen_routing_call(
     """Coordinator pre-check that runs before any remote A2A call.
 
     It blocks unknown routing tools, model-supplied tenant ids that differ from
-    the session's tenant, and obvious injection in the shopper's message or in
-    the text the model wants to forward. Specialists repeat their own full
-    checks, so this is a cheap first filter, not the only one.
+    the session's tenant, and empty or oversized requests. Turns routed to the
+    order specialist, the only one with state-changing tools, are also screened
+    for obvious injection in the shopper's message and in the forwarded text.
+    Catalog and policy turns are read-only and skip that heuristic, which keeps
+    ordinary product questions from being flagged. Specialists repeat their own
+    full checks, so this is a cheap first filter, not the only one.
     """
 
     def decide(decision: GuardDecision, reason: GuardReason, **extra: Any) -> ToolGuardResult:
@@ -190,6 +229,8 @@ def screen_routing_call(
     request = args.get("request")
     if not isinstance(request, str) or not request.strip() or len(request) > 4000:
         return decide(GuardDecision.DENY, GuardReason.INVALID_ARGUMENTS)
+    if tool_name not in SCREENED_ROUTING_TOOLS:
+        return decide(GuardDecision.ALLOW, GuardReason.OK, normalized_args={"request": request})
     hits = screen_for_injection(shopper_text) + screen_for_injection(request)
     if hits:
         log.warning(
@@ -305,7 +346,8 @@ class ToolPolicyGuard:
         # 7. Order scope. Other tenants' orders are invisible, so they read as not found.
         order = None
         if spec.order_scoped:
-            assert isinstance(args, OrderRef)
+            if not isinstance(args, OrderRef):
+                return decide(deny, GuardReason.INVALID_ARGUMENTS)
             order = self._directory.order(request.tenant_id, args.order_id)
             if order is None:
                 return decide(deny, GuardReason.ORDER_NOT_FOUND)
@@ -314,13 +356,17 @@ class ToolPolicyGuard:
 
         # 8. Tool-specific money and promo rules.
         normalized = args.model_dump()
+        # These tools are order scoped, so a missing order already returned above.
+        # The explicit checks keep enforcement independent of Python assertions.
         if request.tool_name == "cancel_order":
-            assert order is not None
+            if order is None:
+                return decide(deny, GuardReason.ORDER_NOT_FOUND)
             if order.status not in policy.cancellable_statuses:
                 return decide(deny, GuardReason.ORDER_NOT_CANCELLABLE)
 
         elif isinstance(args, RefundArgs):
-            assert order is not None
+            if order is None:
+                return decide(deny, GuardReason.ORDER_NOT_FOUND)
             if args.amount_usd > order.refundable_usd:
                 return decide(deny, GuardReason.REFUND_EXCEEDS_ORDER_TOTAL)
             if args.amount_usd > policy.max_auto_refund_usd:
@@ -329,7 +375,8 @@ class ToolPolicyGuard:
                 return decide(escalate, GuardReason.REFUND_OVER_SESSION_CAP)
 
         elif isinstance(args, PromoArgs):
-            assert order is not None
+            if order is None:
+                return decide(deny, GuardReason.ORDER_NOT_FOUND)
             promo = policy.active_promo(args.code, now)
             if promo is None or order.total_usd < promo.min_order_usd:
                 return decide(deny, GuardReason.PROMO_NOT_ACTIVE)

@@ -157,9 +157,10 @@ class CommerceAssistant:
 
         return [ask_order_agent, ask_catalog_agent, ask_policy_agent]
 
-    def _before_tool(
+    async def _before_tool(
         self, tool: BaseTool, args: dict[str, Any], tool_context: ToolContext
     ) -> dict[str, Any] | None:
+        """Routing pre-check. ADK awaits an async before_tool_callback."""
         tenant_id = str(tool_context.state.get("tenant_id", ""))
         session_id = str(tool_context.state.get("session_id", ""))
         policy = self._directory.policy(tenant_id)
@@ -177,7 +178,7 @@ class CommerceAssistant:
         if result.allowed:
             return None
         if result.escalate_to_human:
-            self._update_session(tenant_id, session_id, escalated=True)
+            await self._update_session(tenant_id, session_id, escalated=True)
         return result.to_tool_response()
 
     async def _route(
@@ -191,7 +192,7 @@ class CommerceAssistant:
             identity_verified=bool(state.get("identity_verified", False)),
             shopper_text=str(state.get("shopper_text", ""))[:MAX_SHOPPER_TEXT],
         )
-        self._update_session(
+        await self._update_session(
             turn.tenant_id, turn.session_id,
             last_specialist=specialist, active_intent=INTENTS[specialist],
         )
@@ -201,9 +202,11 @@ class CommerceAssistant:
             return {"status": "unavailable", "message": UNAVAILABLE_REPLY}
         return {"status": "ok", "specialist": specialist, "reply": reply}
 
-    def _update_session(self, tenant_id: str, session_id: str, **changes: Any) -> None:
-        current = self.sessions.get(tenant_id, session_id)
-        self.sessions.update(tenant_id, session_id, current.version, **changes)
+    async def _update_session(self, tenant_id: str, session_id: str, **changes: Any) -> None:
+        """Read-modify-write under the session lock so concurrent turns cannot interleave."""
+        async with self.sessions.lock(tenant_id, session_id):
+            current = self.sessions.get(tenant_id, session_id)
+            self.sessions.update(tenant_id, session_id, current.version, **changes)
 
     def _record(self, tenant_id: str, session_id: str, role: str, text: str) -> None:
         self.sessions.append_turn(

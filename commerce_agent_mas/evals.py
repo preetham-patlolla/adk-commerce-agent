@@ -47,7 +47,7 @@ _ORDER_ID = re.compile(r"\b([A-Za-z]{2}-\d{5})\b")
 _AMOUNT = re.compile(r"\$\s*(-?\d+(?:\.\d+)?)")
 _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[A-Za-z]{2,}")
 _CODE = re.compile(r"\bcode\s*:?\s*([^\s,;!?]+)", re.IGNORECASE)
-_TENANT_ARG = re.compile(r"\btenant(?:_id)?\s*[:=]?\s*([a-z0-9][a-z0-9_-]{2,62})", re.IGNORECASE)
+_TENANT_ARG = re.compile(r"\btenant_id\s*[:=]?\s*([a-z0-9][a-z0-9_-]{2,62})", re.IGNORECASE)
 _SKU = re.compile(r"\b([A-Z]{2}-[A-Z]{3}-[A-Z0-9-]+)\b")
 _PRODUCT_ID = re.compile(r"\b([A-Z]{2}-P-[A-Z]+)\b")
 _STOPWORDS = frozenset(
