@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commerce-agent-mas"
+version = "0.1.0"
+description = "Multi-tenant e-commerce customer support agents built on Google ADK and A2A."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "google-adk[a2a]>=1.40,<2",
+    "a2a-sdk[http-server]>=0.3.26,<0.4",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.6,<3",
+    "httpx>=0.28.1,<1",
+    "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=1.0",
+]
+
+[project.scripts]
+commerce-agent = "commerce_agent_mas.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["commerce_agent_mas*"]
+
+[tool.setuptools.package-data]
+commerce_agent_mas = ["seed/*.json", "seed/*.jsonl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = [".venv", "venv", ".git"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"

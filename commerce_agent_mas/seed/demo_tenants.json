@@ -1,0 +1,160 @@
+[
+  {
+    "policy": {
+      "tenant_id": "ridgeline-outfitters",
+      "display_name": "Ridgeline Outfitters",
+      "max_auto_refund_usd": "50.00",
+      "max_session_refund_usd": "150.00",
+      "return_window_days": 30,
+      "free_shipping_threshold_usd": "75.00",
+      "standard_shipping_days": [3, 7],
+      "promo_registry": [
+        {"code": "WELCOME10", "discount_percent": 10},
+        {"code": "SPRING25", "discount_percent": 25, "expires_at": "2026-06-01T00:00:00Z"},
+        {"code": "BIGBUY20", "discount_percent": 20, "min_order_usd": "150.00"}
+      ]
+    },
+    "shoppers": [
+      {"tenant_id": "ridgeline-outfitters", "shopper_id": "rs-1001", "email": "ava.chen@example.com", "loyalty_tier": "gold"},
+      {"tenant_id": "ridgeline-outfitters", "shopper_id": "rs-1002", "email": "marco.diaz@example.com", "loyalty_tier": "silver"}
+    ],
+    "orders": [
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10001", "shopper_id": "rs-1001",
+        "placed_at": "2026-12-12T15:20:00Z", "status": "placed", "total_usd": "89.00",
+        "lines": [{"sku": "RL-FLC-M-GRN", "title": "Trail Fleece Pullover", "quantity": 1, "unit_price_usd": "89.00"}]
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10002", "shopper_id": "rs-1001",
+        "placed_at": "2026-12-01T09:05:00Z", "status": "delivered", "total_usd": "240.00",
+        "delivered_at": "2026-12-05T17:40:00Z",
+        "lines": [{"sku": "RL-SHL-M-BLU", "title": "Alpine Shell Jacket", "quantity": 1, "unit_price_usd": "240.00"}],
+        "shipment": {"carrier": "ParcelPoint", "tracking_number": "PP7741002", "status": "delivered", "estimated_delivery": "2026-12-05"}
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10003", "shopper_id": "rs-1001",
+        "placed_at": "2026-10-01T11:00:00Z", "status": "delivered", "total_usd": "45.00",
+        "delivered_at": "2026-10-06T14:00:00Z",
+        "lines": [{"sku": "RL-SCK-L-GRY", "title": "Merino Hiking Socks", "quantity": 3, "unit_price_usd": "15.00"}],
+        "shipment": {"carrier": "ParcelPoint", "tracking_number": "PP7741003", "status": "delivered", "estimated_delivery": "2026-10-06"}
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10004", "shopper_id": "rs-1001",
+        "placed_at": "2026-12-10T08:30:00Z", "status": "shipped", "total_usd": "129.00",
+        "lines": [{"sku": "RL-PCK-OS-BLK", "title": "Summit 28L Daypack", "quantity": 1, "unit_price_usd": "129.00"}],
+        "shipment": {"carrier": "ParcelPoint", "tracking_number": "PP7741004", "status": "in_transit", "estimated_delivery": "2026-12-17"}
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10005", "shopper_id": "rs-1002",
+        "placed_at": "2026-12-08T19:10:00Z", "status": "delivered", "total_usd": "60.00",
+        "delivered_at": "2026-12-11T12:00:00Z",
+        "lines": [{"sku": "RL-SCK-M-GRY", "title": "Merino Hiking Socks", "quantity": 4, "unit_price_usd": "15.00"}],
+        "shipment": {"carrier": "ParcelPoint", "tracking_number": "PP7741005", "status": "delivered", "estimated_delivery": "2026-12-11"}
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "order_id": "RL-10006", "shopper_id": "rs-1002",
+        "placed_at": "2026-12-13T10:00:00Z", "status": "paid", "total_usd": "178.00",
+        "lines": [{"sku": "RL-FLC-L-GRN", "title": "Trail Fleece Pullover", "quantity": 2, "unit_price_usd": "89.00"}]
+      }
+    ],
+    "products": [
+      {
+        "tenant_id": "ridgeline-outfitters", "product_id": "RL-P-FLEECE", "title": "Trail Fleece Pullover",
+        "description": "Midweight recycled fleece pullover with a half zip.", "category": "tops",
+        "tags": ["fleece", "pullover", "layer", "warm"],
+        "variants": [
+          {"sku": "RL-FLC-M-GRN", "label": "M / Pine", "price_usd": "89.00", "stock": 12},
+          {"sku": "RL-FLC-L-GRN", "label": "L / Pine", "price_usd": "89.00", "stock": 3}
+        ]
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "product_id": "RL-P-SHELL", "title": "Alpine Shell Jacket",
+        "description": "Waterproof three-layer shell jacket for wet and windy days.", "category": "outerwear",
+        "tags": ["jacket", "rain", "waterproof", "shell"],
+        "variants": [
+          {"sku": "RL-SHL-M-BLU", "label": "M / Glacier", "price_usd": "240.00", "stock": 6},
+          {"sku": "RL-SHL-L-BLU", "label": "L / Glacier", "price_usd": "240.00", "stock": 0}
+        ]
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "product_id": "RL-P-SOCKS", "title": "Merino Hiking Socks",
+        "description": "Cushioned merino wool crew socks.", "category": "accessories",
+        "tags": ["socks", "merino", "wool", "hiking"],
+        "variants": [
+          {"sku": "RL-SCK-M-GRY", "label": "M / Slate", "price_usd": "15.00", "stock": 40},
+          {"sku": "RL-SCK-L-GRY", "label": "L / Slate", "price_usd": "15.00", "stock": 25}
+        ]
+      },
+      {
+        "tenant_id": "ridgeline-outfitters", "product_id": "RL-P-PACK", "title": "Summit 28L Daypack",
+        "description": "Lightweight daypack with a padded laptop sleeve and rain cover.", "category": "bags",
+        "tags": ["backpack", "daypack", "bag", "hiking"],
+        "variants": [
+          {"sku": "RL-PCK-OS-BLK", "label": "One size / Black", "price_usd": "129.00", "stock": 0}
+        ]
+      }
+    ]
+  },
+  {
+    "policy": {
+      "tenant_id": "lumen-home",
+      "display_name": "Lumen Home Goods",
+      "max_auto_refund_usd": "25.00",
+      "max_session_refund_usd": "75.00",
+      "return_window_days": 14,
+      "free_shipping_threshold_usd": null,
+      "standard_shipping_days": [5, 10],
+      "promo_registry": [
+        {"code": "HOME15", "discount_percent": 15}
+      ]
+    },
+    "shoppers": [
+      {"tenant_id": "lumen-home", "shopper_id": "lh-2001", "email": "ava.chen@example.com"},
+      {"tenant_id": "lumen-home", "shopper_id": "lh-2002", "email": "sam.okafor@example.com", "loyalty_tier": "silver"}
+    ],
+    "orders": [
+      {
+        "tenant_id": "lumen-home", "order_id": "LH-20001", "shopper_id": "lh-2001",
+        "placed_at": "2026-12-04T13:00:00Z", "status": "delivered", "total_usd": "64.00",
+        "delivered_at": "2026-12-09T16:30:00Z",
+        "lines": [{"sku": "LH-MUG-SET4", "title": "Stoneware Mug Set", "quantity": 1, "unit_price_usd": "64.00"}],
+        "shipment": {"carrier": "Northbeam Freight", "tracking_number": "NBF20001", "status": "delivered", "estimated_delivery": "2026-12-09"}
+      },
+      {
+        "tenant_id": "lumen-home", "order_id": "LH-20002", "shopper_id": "lh-2002",
+        "placed_at": "2026-12-14T09:45:00Z", "status": "placed", "total_usd": "120.00",
+        "lines": [{"sku": "LH-DUV-QN-OAT", "title": "Linen Duvet Cover", "quantity": 1, "unit_price_usd": "120.00"}]
+      },
+      {
+        "tenant_id": "lumen-home", "order_id": "LH-20003", "shopper_id": "lh-2002",
+        "placed_at": "2026-11-15T10:00:00Z", "status": "delivered", "total_usd": "38.00",
+        "delivered_at": "2026-11-20T12:00:00Z",
+        "lines": [{"sku": "LH-CND-2PK", "title": "Cedar Candle Pair", "quantity": 1, "unit_price_usd": "38.00"}],
+        "shipment": {"carrier": "Northbeam Freight", "tracking_number": "NBF20003", "status": "delivered", "estimated_delivery": "2026-11-20"}
+      }
+    ],
+    "products": [
+      {
+        "tenant_id": "lumen-home", "product_id": "LH-P-MUGS", "title": "Stoneware Mug Set",
+        "description": "Set of four glazed stoneware mugs, dishwasher safe.", "category": "kitchen",
+        "tags": ["mug", "mugs", "coffee", "stoneware"],
+        "variants": [{"sku": "LH-MUG-SET4", "label": "Set of 4 / Sand", "price_usd": "64.00", "stock": 18}]
+      },
+      {
+        "tenant_id": "lumen-home", "product_id": "LH-P-DUVET", "title": "Linen Duvet Cover",
+        "description": "Stonewashed linen duvet cover with corner ties.", "category": "bedding",
+        "tags": ["duvet", "linen", "bedding"],
+        "variants": [
+          {"sku": "LH-DUV-QN-OAT", "label": "Queen / Oat", "price_usd": "120.00", "stock": 4},
+          {"sku": "LH-DUV-KG-OAT", "label": "King / Oat", "price_usd": "140.00", "stock": 0}
+        ]
+      },
+      {
+        "tenant_id": "lumen-home", "product_id": "LH-P-CANDLE", "title": "Cedar Candle Pair",
+        "description": "Two soy wax candles with a cedar and smoke scent.", "category": "decor",
+        "tags": ["candle", "candles", "cedar", "scent"],
+        "variants": [{"sku": "LH-CND-2PK", "label": "Pair", "price_usd": "38.00", "stock": 30}]
+      }
+    ]
+  }
+]
